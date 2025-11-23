@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>바코드 제품검색 (모바일) + 제품등록</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- ZXing 바코드 라이브러리 (카메라 스캔용) -->
+  <script src="https://unpkg.com/@zxing/library@latest"></script>
+
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-light: #dbeafe;
+      --danger: #b91c1c;
+      --bg: #f3f4f6;
+      --card-bg: #ffffff;
+      --border: #e5e7eb;
+      --text-main: #111827;
+      --text-sub: #6b7280;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text-main);
+    }
+
+    h1 {
+      font-size: 1.1rem;
+      margin: 0 0 10px;
+      text-align: center;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .section-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .section-title span.sub {
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: var(--text-sub);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    button {
+      flex: 1;
+      padding: 9px 8px;
+      border-radius: 999px;
+      border: 0;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    button.primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    button.outline {
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--text-main);
+    }
+
+    button:active {
+      opacity: 0.8;
+    }
+
+    .video-wrapper {
+      width: 100%;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      margin-bottom: 8px;
+    }
+
+    video {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .scan-status {
+      font-size: 0.8rem;
+      color: var(--text-sub);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      border: 1px solid var(--border);
+      color: var(--text-sub);
+      background: #fff;
+    }
+
+    .badge.active {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-light);
+    }
+
+    .code-display {
+      font-family: "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.9rem;
+      padding: 6px 8px;
+      background: #f9fafb;
+      border-radius: 6px;
+      border: 1px dashed var(--border);
+      margin-bottom: 4px;
+      word-break: break-all;
+    }
+
+    .code-label {
+      font-size: 0.75rem;
+      color: var(--text-sub);
+      margin-bottom: 2px;
+    }
+
+    .info-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+    }
+
+    .info-table th,
+    .info-table td {
+      padding: 6px 6px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .info-table th {
+      width: 32%;
+      text-align: left;
+      color: var(--text-sub);
+      font-weight: 500;
+      background: #f9fafb;
+    }
+
+    .info-table td {
+      width: 68%;
+    }
+
+    .info-empty {
+      font-size: 0.8rem;
+      color: var(--danger);
+      padding: 6px 0 2px;
+    }
+
+    .small {
+      font-size: 0.75rem;
+      color: var(--text-sub);
+    }
+
+    .manual-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .manual-row input {
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      width: 100%;
+    }
+
+    .manual-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .chip {
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      font-size: 0.7rem;
+      background: #fff;
+      color: var(--text-sub);
+    }
+
+    /* 제품등록 폼 */
+    .form-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .form-row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .form-row label {
+      font-size: 0.75rem;
+      color: var(--text-sub);
+    }
+
+    .form-row input,
+    .form-row textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+    }
+
+    .form-row textarea {
+      min-height: 50px;
+      resize: vertical;
+    }
+
+    .reg-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <h1>바코드 제품검색 (휴대폰용)</h1>
+
+  <!-- 스캔 영역 -->
+  <div class="card">
+    <div class="section-title">
+      <span>카메라 바코드 스캔</span>
+      <span class="sub">※ 후면 카메라 사용 권장</span>
+    </div>
+
+    <div class="btn-row">
+      <button class="primary" id="btnStart">스캔 시작</button>
+      <button class="outline" id="btnStop">스캔 중지</button>
+    </div>
+
+    <div class="scan-status">
+      <span class="small">바코드를 화면 중앙에 맞춰 주세요.</span>
+      <span class="badge" id="scanState">대기 중</span>
+    </div>
+
+    <div class="video-wrapper">
+      <video id="video" playsinline muted></video>
+    </div>
+
+    <div class="code-label">읽은 바코드 번호</div>
+    <div class="code-display" id="barcodeValue">-</div>
+  </div>
+
+  <!-- 제품 정보 영역 -->
+  <div class="card">
+    <div class="section-title">
+      <span>제품 정보</span>
+      <span class="sub" id="productState">바코드를 스캔하거나 아래에서 직접 검색하세요.</span>
+    </div>
+
+    <table class="info-table">
+      <tbody>
+        <tr>
+          <th>제품명</th>
+          <td id="pName">-</td>
+        </tr>
+        <tr>
+          <th>규격 / 중량</th>
+          <td id="pSpec">-</td>
+        </tr>
+        <tr>
+          <th>포장 형태</th>
+          <td id="pPackage">-</td>
+        </tr>
+        <tr>
+          <th>내용물 / 특징</th>
+          <td id="pContents">-</td>
+        </tr>
+        <tr>
+          <th>비고</th>
+          <td id="pNote">-</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="info-empty" id="notFoundMsg" style="display:none;">
+      ※ 등록되지 않은 바코드입니다.  
+      → 아래 제품등록 영역에서 내용을 입력 후 저장하세요.
+    </div>
+  </div>
+
+  <!-- 수동 검색 / 테스트용 -->
+  <div class="card">
+    <div class="section-title">
+      <span>수동 검색</span>
+      <span class="sub">스캔이 잘 안 될 때 사용</span>
+    </div>
+
+    <div class="manual-row">
+      <input type="text" id="manualCode" placeholder="바코드 번호 직접 입력">
+      <div class="manual-actions">
+        <button class="primary" id="btnSearchCode">바코드로 검색</button>
+        <button class="outline" id="btnClear">초기화</button>
+      </div>
+    </div>
+
+    <div class="small">
+      🔧 기본 제품코드표는 코드 안에 고정되어 있고,<br>
+      현장에서 추가·수정한 내용은 이 기기 브라우저에 저장됩니다.
+    </div>
+  </div>
+
+  <!-- 제품 등록 / 수정 영역 -->
+  <div class="card">
+    <div class="section-title">
+      <span>제품 등록 / 수정</span>
+      <span class="sub">바코드별 제품 정보 관리</span>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-row">
+        <label for="regCode">바코드 번호</label>
+        <input type="text" id="regCode" placeholder="예: 8801234567890">
+      </div>
+
+      <div class="form-row">
+        <label for="regName">제품명</label>
+        <input type="text" id="regName" placeholder="예: 제주어묵 모둠 500g">
+      </div>
+
+      <div class="form-row">
+        <label for="regSpec">규격 / 중량</label>
+        <input type="text" id="regSpec" placeholder="예: 500g / 냉동 / 10팩입">
+      </div>
+
+      <div class="form-row">
+        <label for="regPackage">포장 형태</label>
+        <textarea id="regPackage" placeholder="예: 내포장: 소포장 10팩 / 외포장: 1박스"></textarea>
+      </div>
+
+      <div class="form-row">
+        <label for="regContents">내용물 / 특징</label>
+        <textarea id="regContents" placeholder="예: 어육, 밀가루, 전분, 야채 등"></textarea>
+      </div>
+
+      <div class="form-row">
+        <label for="regNote">비고</label>
+        <textarea id="regNote" placeholder="예: 1층 꼬지라인 전용 / 홈쇼핑용 등"></textarea>
+      </div>
+    </div>
+
+    <div class="reg-actions">
+      <button class="outline" id="btnLoadReg">불러오기</button>
+      <button class="primary" id="btnSaveReg">등록/수정 저장</button>
+      <button class="outline" id="btnClearReg">등록폼 초기화</button>
+    </div>
+
+    <div class="small" style="margin-top:6px;">
+      · 바코드를 스캔하거나 위에 검색 후, 아래 폼에 값을 보완해서 저장해도 됩니다.<br>
+      · 같은 바코드를 다시 저장하면 <b>덮어쓰기(수정)</b>됩니다.
+    </div>
+  </div>
+
+  <script>
+    // ============================
+    // 1. 기본 제품 코드 DB (코드 안에 고정)
+    // ============================
+    const baseProductDB = {
+      "8801234567890": {
+        name: "제주어묵 모둠 500g",
+        spec: "500g / 냉동 / 10팩입",
+        package: "내포장: 소포장 10팩 / 외포장: 1박스",
+        contents: "어육, 밀가루, 전분, 당근, 파, 양파 등",
+        note: "테스트용 예시 – 실제 공장 제품명으로 수정"
+      },
+      "8809999999999": {
+        name: "프리미엄 핫바 70g x 10개",
+        spec: "70g × 10개 / 냉장",
+        package: "개별 포장 후 10개입 박스",
+        contents: "어육, 밀가루, 옥수수전분, 설탕, 소금, 향신료",
+        note: "내포장실 핫바 라인 테스트용"
+      }
+      // 이 아래로 실제 제품을 계속 추가해도 됩니다.
+      // "바코드번호": { name:"", spec:"", package:"", contents:"", note:"" },
+    };
+
+    // 현장에서 등록하는 DB (localStorage에 저장)
+    let userProductDB = {};
+
+    const STORAGE_KEY = "barcodeProductDB_v1";
+
+    function loadUserDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          userProductDB = JSON.parse(raw);
+        }
+      } catch (e) {
+        console.error("userProductDB load error:", e);
+        userProductDB = {};
+      }
+    }
+
+    function saveUserDB() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(userProductDB));
+      } catch (e) {
+        console.error("userProductDB save error:", e);
+        alert("제품정보 저장 중 오류가 발생했습니다. 저장 공간을 확인해 주세요.");
+      }
+    }
+
+    function getProductByCode(code) {
+      if (!code) return null;
+      if (userProductDB[code]) return userProductDB[code];
+      if (baseProductDB[code]) return baseProductDB[code];
+      return null;
+    }
+
+    // ============================
+    // 2. DOM 요소
+    // ============================
+    const videoEl = document.getElementById("video");
+    const btnStart = document.getElementById("btnStart");
+    const btnStop = document.getElementById("btnStop");
+    const scanState = document.getElementById("scanState");
+    const barcodeValueEl = document.getElementById("barcodeValue");
+
+    const pName = document.getElementById("pName");
+    const pSpec = document.getElementById("pSpec");
+    const pPackage = document.getElementById("pPackage");
+    const pContents = document.getElementById("pContents");
+    const pNote = document.getElementById("pNote");
+    const productState = document.getElementById("productState");
+    const notFoundMsg = document.getElementById("notFoundMsg");
+
+    const manualCodeInput = document.getElementById("manualCode");
+    const btnSearchCode = document.getElementById("btnSearchCode");
+    const btnClear = document.getElementById("btnClear");
+
+    // 등록 폼
+    const regCode = document.getElementById("regCode");
+    const regName = document.getElementById("regName");
+    const regSpec = document.getElementById("regSpec");
+    const regPackage = document.getElementById("regPackage");
+    const regContents = document.getElementById("regContents");
+    const regNote = document.getElementById("regNote");
+
+    const btnLoadReg = document.getElementById("btnLoadReg");
+    const btnSaveReg = document.getElementById("btnSaveReg");
+    const btnClearReg = document.getElementById("btnClearReg");
+
+    // ============================
+    // 3. 바코드 스캐너 설정 (ZXing)
+    // ============================
+    const codeReader = new ZXing.BrowserMultiFormatReader();
+    let currentDeviceId = null;
+    let isScanning = false;
+
+    function setScanState(active, text) {
+      scanState.textContent = text || (active ? "스캔 중" : "대기 중");
+      if (active) {
+        scanState.classList.add("active");
+      } else {
+        scanState.classList.remove("active");
+      }
+    }
+
+    function fillProductInfo(product) {
+      pName.textContent = product?.name || "-";
+      pSpec.textContent = product?.spec || "-";
+      pPackage.textContent = product?.package || "-";
+      pContents.textContent = product?.contents || "-";
+      pNote.textContent = product?.note || "-";
+    }
+
+    function showProductInfoByCode(code) {
+      if (!code) return;
+
+      barcodeValueEl.textContent = code;
+      manualCodeInput.value = code;
+      regCode.value = code; // 등록폼에도 자동 반영
+
+      const product = getProductByCode(code);
+      if (product) {
+        fillProductInfo(product);
+
+        const isUser = !!userProductDB[code];
+        productState.textContent = isUser
+          ? "등록된 제품입니다. (현장 추가/수정)"
+          : "등록된 제품입니다. (기본 코드표)";
+        notFoundMsg.style.display = "none";
+
+        // 등록 폼에도 내용 채워주기
+        regName.value = product.name || "";
+        regSpec.value = product.spec || "";
+        regPackage.value = product.package || "";
+        regContents.value = product.contents || "";
+        regNote.value = product.note || "";
+      } else {
+        fillProductInfo(null);
+        productState.textContent = "미등록 바코드입니다. 아래에서 제품 정보를 등록해 주세요.";
+        notFoundMsg.style.display = "block";
+
+        // 등록 폼은 바코드만 채워두고 나머지는 비우기
+        regName.value = "";
+        regSpec.value = "";
+        regPackage.value = "";
+        regContents.value = "";
+        regNote.value = "";
+      }
+    }
+
+    async function startScan() {
+      if (isScanning) return;
+      isScanning = true;
+      setScanState(true, "카메라 초기화 중...");
+
+      try {
+        const devices = await codeReader.listVideoInputDevices();
+        if (!devices || devices.length === 0) {
+          alert("카메라 장치를 찾을 수 없습니다.");
+          setScanState(false, "카메라 없음");
+          isScanning = false;
+          return;
+        }
+
+        const backCam = devices.find(d =>
+          d.label && d.label.toLowerCase().includes("back")
+        );
+        currentDeviceId = (backCam || devices[0]).deviceId;
+
+        await codeReader.decodeFromVideoDevice(
+          currentDeviceId,
+          videoEl,
+          (result, err) => {
+            if (result) {
+              const code = result.getText();
+              setScanState(true, "코드 인식됨");
+              showProductInfoByCode(code);
+
+              isScanning = false;
+              setTimeout(() => {
+                isScanning = true;
+                setScanState(true, "스캔 중");
+              }, 1200);
+            } else if (err && !(err instanceof ZXing.NotFoundException)) {
+              console.error(err);
+            }
+          }
+        );
+
+        setScanState(true, "스캔 중");
+      } catch (e) {
+        console.error(e);
+        alert("카메라 접근에 실패했습니다. 권한·접속 방식을 확인해 주세요.");
+        setScanState(false, "오류");
+        isScanning = false;
+      }
+    }
+
+    function stopScan() {
+      codeReader.reset();
+      isScanning = false;
+      setScanState(false, "중지됨");
+    }
+
+    function clearAll() {
+      stopScan();
+      barcodeValueEl.textContent = "-";
+      fillProductInfo(null);
+      productState.textContent = "바코드를 스캔하거나 아래에서 직접 검색하세요.";
+      notFoundMsg.style.display = "none";
+      manualCodeInput.value = "";
+      // 등록폼은 유지 (원하면 아래에서 초기화)
+    }
+
+    // ============================
+    // 4. 등록폼 관련 함수
+    // ============================
+    function loadRegFormByCode() {
+      const code = regCode.value.trim() || manualCodeInput.value.trim();
+      if (!code) {
+        alert("불러올 바코드 번호를 입력해 주세요.");
+        return;
+      }
+      regCode.value = code;
+      const product = getProductByCode(code);
+      if (product) {
+        regName.value = product.name || "";
+        regSpec.value = product.spec || "";
+        regPackage.value = product.package || "";
+        regContents.value = product.contents || "";
+        regNote.value = product.note || "";
+
+        fillProductInfo(product);
+        productState.textContent = userProductDB[code]
+          ? "등록된 제품입니다. (현장 추가/수정)"
+          : "등록된 제품입니다. (기본 코드표)";
+        notFoundMsg.style.display = "none";
+        barcodeValueEl.textContent = code;
+      } else {
+        alert("등록된 제품이 없습니다. 새로 입력 후 저장하세요.");
+        regName.value = "";
+        regSpec.value = "";
+        regPackage.value = "";
+        regContents.value = "";
+        regNote.value = "";
+        fillProductInfo(null);
+        productState.textContent = "미등록 바코드입니다. 아래에서 제품 정보를 등록해 주세요.";
+        notFoundMsg.style.display = "block";
+        barcodeValueEl.textContent = code;
+      }
+    }
+
+    function saveRegForm() {
+      const code = regCode.value.trim();
+      if (!code) {
+        alert("바코드 번호는 필수입니다.");
+        return;
+      }
+
+      const product = {
+        name: regName.value.trim(),
+        spec: regSpec.value.trim(),
+        package: regPackage.value.trim(),
+        contents: regContents.value.trim(),
+        note: regNote.value.trim()
+      };
+
+      if (!product.name) {
+        if (!confirm("제품명이 비어 있습니다. 그래도 저장할까요?")) {
+          return;
+        }
+      }
+
+      userProductDB[code] = product;
+      saveUserDB();
+
+      alert("제품 정보가 저장되었습니다.");
+      showProductInfoByCode(code);
+    }
+
+    function clearRegForm() {
+      regCode.value = "";
+      regName.value = "";
+      regSpec.value = "";
+      regPackage.value = "";
+      regContents.value = "";
+      regNote.value = "";
+    }
+
+    // ============================
+    // 5. 이벤트 연결 및 초기화
+    // ============================
+    loadUserDB();
+
+    btnStart.addEventListener("click", startScan);
+    btnStop.addEventListener("click", stopScan);
+
+    btnSearchCode.addEventListener("click", () => {
+      const code = manualCodeInput.value.trim();
+      if (!code) {
+        alert("바코드 번호를 입력해 주세요.");
+        return;
+      }
+      showProductInfoByCode(code);
+    });
+
+    manualCodeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        btnSearchCode.click();
+      }
+    });
+
+    btnClear.addEventListener("click", clearAll);
+
+    btnLoadReg.addEventListener("click", loadRegFormByCode);
+    btnSaveReg.addEventListener("click", saveRegForm);
+    btnClearReg.addEventListener("click", clearRegForm);
+
+    window.addEventListener("beforeunload", () => {
+      stopScan();
+    });
+  </script>
+</body>
+</html>
+
+
